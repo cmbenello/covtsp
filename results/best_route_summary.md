@@ -1,13 +1,13 @@
 # Best Route Summary — London Tube Challenge
 
-**Result:** 272/272 stations in **16h57m** (61,020s)
+**Result:** 272/272 stations in **16h45m** (60,300s)
 **Date:** 2026-03-24 (Tuesday)
-**Start:** Upminster Underground Station @ 06:02
-**vs world record (17h45m):** **48 minutes faster**
+**Start:** Upminster Underground Station @ 06:09
+**vs world record (17h45m):** **60 minutes faster**
 
 ## Solver
 - Algorithm: greedy k=5 NN with urgency + hard station pairings + randomized search
-- Best found by: randomized eps=0.05, trial=2180, seed=453452563
+- Best found by: randomized eps=0.1, trial=1666, seed=1280737018
 - Hard stations detected: 6
 
 ## Improvement History
@@ -26,7 +26,9 @@
 | 14 | 17h22m | Upminster | 05:55 | Randomized (eps=0.05) | -23 min |
 | 15 | 17h01m | Upminster | 05:57 | Randomized (eps=0.05) | -44 min |
 | 16 | 16h58m | Upminster | 05:59 | Randomized (eps=0.05) | -47 min |
-| **17** | **16h57m** | **Upminster** | **06:02** | **Randomized (eps=0.05)** | **-48 min** |
+| 17 | 16h57m | Upminster | 06:02 | Randomized (eps=0.05) | -48 min |
+| 18 | 16h53m | Upminster | 06:05 | Randomized (eps=0.1) | -52 min |
+| **19** | **16h45m** | **Upminster** | **06:09** | **Randomized (eps=0.1)** | **-60 min** |
 
 ## Hard Station Pairings
 - **Mill Hill East** → Finchley Central (240s round-trip)
@@ -46,5 +48,5 @@
 1. **Start station matters enormously** — Upminster (eastern terminus) beats Chesham (northwestern terminus) by over an hour. The solver needs to sweep all 272 stations as start candidates.
 2. **Start time sensitivity** — 10 minutes difference in start time can swing the result by 30+ minutes due to train connection cascades.
 3. **Hard station pairings** — Auto-detecting and specially scheduling the 6 hardest stations (low-frequency services, stub branches) was critical for achieving 272/272 coverage.
-4. **Randomized search** — Low epsilon (0.05) with thousands of trials from good deterministic seeds consistently finds routes 30–60 min better than deterministic alone.
+4. **Randomized search** — Low epsilon (0.05–0.1) with thousands of trials from good deterministic seeds consistently finds routes 30–60 min better than deterministic alone.
 5. **Running transfers** — 20km max running distance between stations at 18 km/h enables shortcuts the train network alone can't provide.

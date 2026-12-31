@@ -1,4 +1,4 @@
-# Transit Optimizer — Results (2026-03-31)
+# Transit Optimizer — Results (2026-04-01)
 
 ## Station Count
 
@@ -12,9 +12,9 @@ Edgware Road (2 stations) and Hammersmith (2 stations) remain separate — they 
 
 ## Current Best
 
-**272/272 stations in 16h57m (61,020s) — 48 minutes faster than the 17h45m world record.**
+**272/272 stations in 16h45m (60,300s) — 60 minutes faster than the 17h45m world record.**
 
-Start: Upminster Underground Station @ 06:02 (2026-03-24, Tuesday)
+Start: Upminster Underground Station @ 06:09 (2026-03-24, Tuesday)
 
 ## Full Improvement History
 
@@ -31,9 +31,11 @@ Start: Upminster Underground Station @ 06:02 (2026-03-24, Tuesday)
 | 14 | 17h22m | Upminster | 05:55 | Randomized (eps=0.05) | -23 min |
 | 15 | 17h01m | Upminster | 05:57 | Randomized (eps=0.05) | -44 min |
 | 16 | 16h58m | Upminster | 05:59 | Randomized (eps=0.05) | -47 min |
-| **17** | **16h57m** | **Upminster** | **06:02** | **Randomized (eps=0.05)** | **-48 min** |
+| 17 | 16h57m | Upminster | 06:02 | Randomized (eps=0.05) | -48 min |
+| 18 | 16h53m | Upminster | 06:05 | Randomized (eps=0.1) | -52 min |
+| **19** | **16h45m** | **Upminster** | **06:09** | **Randomized (eps=0.1)** | **-60 min** |
 
-**Improvement: 19h42m → 16h57m (−2h45m total)** across 17 progressive improvements.
+**Improvement: 19h42m → 16h45m (−2h57m total)** across 19 progressive improvements.
 
 ## Previous Best Results (historical)
 

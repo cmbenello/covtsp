@@ -11,7 +11,7 @@
 Take the algorithm that beat the London Tube Challenge record (17h45m world record)
 and turn it into a rigorous, open-source framework for solving transit coverage optimization
 on any city's real GTFS timetable data — with a provable lower bound and a live interactive map.
-Our automated solver currently achieves **16h57m** — 48 minutes faster than the world record.
+Our automated solver currently achieves **16h45m** — 60 minutes faster than the world record.
 
 ---
 

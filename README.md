@@ -112,7 +112,7 @@ src/
 python -m pytest tests/ -v
 ```
 
-44 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity.
+115 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity.
 
 ## Key Concepts
 
