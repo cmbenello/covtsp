@@ -257,8 +257,8 @@ console.print(
     f"\n[bold green]FINAL BEST: {best_route.stations_visited}/{n_required} in {_fmt(best_route)} "
     f"from {name_best} @ {t_best//3600:02d}:{(t_best%3600)//60:02d}[/bold green]"
 )
-console.print(f"  Gap to record (17h45m): {best_route.total_time_seconds - 63900}s "
-              f"({(best_route.total_time_seconds - 63900) // 60} min)")
+console.print(f"  Gap to record (17h46m48s): {best_route.total_time_seconds - 64008}s "
+              f"({(best_route.total_time_seconds - 64008) // 60} min)")
 
 # Save best route
 output_path = Path("results/focused_sweep_best.json")

@@ -178,7 +178,7 @@ ts = best.total_time_seconds
 log(f"\n{'='*60}")
 log(f"FINAL BEST: {best.stations_visited}/{n_req} in {ts//3600}h{(ts%3600)//60:02d}m ({ts}s)")
 log(f"  Found by: {best_trial_info}")
-log(f"  Gap to record (17h45m): {ts - 63900}s ({(ts - 63900) // 60} min)")
+log(f"  Gap to record (17h46m48s): {ts - 64008}s ({(ts - 64008) // 60} min)")
 log(f"\nAll improvements found:")
 for imp_ts, imp_info in sorted(all_improvements):
     log(f"  {imp_ts//3600}h{(imp_ts%3600)//60:02d}m ({imp_ts}s) — {imp_info}")
@@ -192,7 +192,7 @@ if ts < current_best_s:
         'stations_required': n_req,
         'start_station': station if 'Run4' not in best_trial_info else best_trial_info.split()[1],
         'found_by': best_trial_info,
-        'gap_to_record_seconds': ts - 63900,
+        'gap_to_record_seconds': ts - 64008,
         'route': best.visits,
     }
     Path('results/focused_sweep_best.json').write_text(json.dumps(data, indent=2))

@@ -2,22 +2,22 @@
 
 A research-grade Covering TSP solver for transit coverage optimization. Finds near-optimal routes through any city's transit network using real GTFS timetable data, with LP relaxation bounds proving solution quality.
 
-Built from the London Tube Challenge — visiting all 272 Underground stations as fast as possible. The current Guinness World Record is 17h45m. **Our automated solver achieves 16h45m — 60 minutes faster than the world record.**
+Built from the London Tube Challenge — visiting all 272 Underground stations as fast as possible. The current [Guinness World Record](https://www.guinnessworldrecords.com/world-records/677236-fastest-time-to-travel-to-all-london-underground-stations) is 17h46m48s. **Our automated solver achieves 16h45m — 62 minutes faster than the world record.**
 
 ### Results: Solver Improvement Over Time
 
 | # | Time | Start Station | Start Time | Method | vs Record |
 |---|---|---|---|---|---|
-| 1 | 19h42m | Battersea Power Station | 05:00 | Deterministic pairings | +117 min |
-| 3 | 18h43m | Arsenal | 05:35 | Deterministic pairings | +58 min |
-| 6 | 18h03m | Chesham | 05:00 | Deterministic pairings | +18 min |
-| 7 | 17h30m | Upminster | 06:14 | Deterministic pairings | **-15 min** |
-| 8 | 17h12m | Upminster | 06:15 | Randomized (eps=0.05) | **-33 min** |
-| 15 | 17h01m | Upminster | 05:57 | Randomized (eps=0.05) | **-44 min** |
-| 16 | 16h58m | Upminster | 05:59 | Randomized (eps=0.05) | **-47 min** |
-| 17 | 16h57m | Upminster | 06:02 | Randomized (eps=0.05) | **-48 min** |
-| 18 | 16h53m | Upminster | 06:05 | Randomized (eps=0.1) | **-52 min** |
-| **19** | **16h45m** | **Upminster** | **06:09** | **Randomized (eps=0.1)** | **-60 min** |
+| 1 | 19h42m | Battersea Power Station | 05:00 | Deterministic pairings | +115 min |
+| 3 | 18h43m | Arsenal | 05:35 | Deterministic pairings | +56 min |
+| 6 | 18h03m | Chesham | 05:00 | Deterministic pairings | +16 min |
+| 7 | 17h30m | Upminster | 06:14 | Deterministic pairings | **-17 min** |
+| 8 | 17h12m | Upminster | 06:15 | Randomized (eps=0.05) | **-35 min** |
+| 15 | 17h01m | Upminster | 05:57 | Randomized (eps=0.05) | **-46 min** |
+| 16 | 16h58m | Upminster | 05:59 | Randomized (eps=0.05) | **-49 min** |
+| 17 | 16h57m | Upminster | 06:02 | Randomized (eps=0.05) | **-50 min** |
+| 18 | 16h53m | Upminster | 06:05 | Randomized (eps=0.1) | **-54 min** |
+| **19** | **16h45m** | **Upminster** | **06:09** | **Randomized (eps=0.1)** | **-62 min** |
 
 The solver uses running-mode transfers (18 km/h base) between stations, matching the real-world Tube Challenge where participants run between connections.
 

@@ -26,7 +26,7 @@ RESULTS_DIR = Path("results/search_log")
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 LOG_PATH = RESULTS_DIR / "search_log.md"
 BEST_ROUTE_PATH = Path("results/focused_sweep_best.json")
-WORLD_RECORD_S = 63900  # 17h45m
+WORLD_RECORD_S = 64008  # 17h46m48s (Guinness, 10 August 2024)
 
 # ── Logging ─────────────────────────────────────────────────
 session_start = datetime.now()
@@ -83,7 +83,7 @@ def save_improvement(route, route_time_s, station_id, station_name, start_time,
 log("=" * 60)
 log("LONDON TUBE CHALLENGE — SYSTEMATIC ROUTE SEARCH")
 log("=" * 60)
-log(f"World record: 17h45m ({WORLD_RECORD_S}s)")
+log(f"World record: 17h46m48s ({WORLD_RECORD_S}s)")
 log("")
 
 log("Parsing GTFS for 2026-03-24 (Tuesday)...")
@@ -327,7 +327,7 @@ log("FINAL RESULTS")
 log("=" * 60)
 log(f"Total improvements found: {improvement_count}")
 log(f"Best time: {best_time_s//3600}h{(best_time_s%3600)//60:02d}m ({best_time_s}s)")
-log(f"Gap to world record (17h45m): {(best_time_s - WORLD_RECORD_S) // 60} min "
+log(f"Gap to world record (17h46m48s): {(best_time_s - WORLD_RECORD_S) // 60} min "
     f"({best_time_s - WORLD_RECORD_S}s)")
 log(f"Found by: {best_info}")
 log(f"Total runtime: {total_elapsed / 60:.1f} min")

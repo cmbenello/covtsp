@@ -25,7 +25,7 @@ RESULTS_DIR = Path("results/search_log")
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 LOG_PATH = RESULTS_DIR / "search_log.md"
 BEST_ROUTE_PATH = Path("results/focused_sweep_best.json")
-WORLD_RECORD_S = 63900  # 17h45m
+WORLD_RECORD_S = 64008  # 17h46m48s (Guinness, 10 August 2024)
 
 session_start = datetime.now()
 log_entries = []
@@ -214,7 +214,7 @@ log("FINAL RESULTS")
 log("=" * 60)
 log(f"Total improvements this session: {improvement_count}")
 log(f"Best time: {best_time_s//3600}h{(best_time_s%3600)//60:02d}m ({best_time_s}s)")
-log(f"Gap to world record (17h45m): {(best_time_s - WORLD_RECORD_S) // 60} min")
+log(f"Gap to world record (17h46m48s): {(best_time_s - WORLD_RECORD_S) // 60} min")
 log(f"Found by: {best_info}")
 log(f"All routes saved to: {RESULTS_DIR}/")
 log(f"Best route: {BEST_ROUTE_PATH}")
