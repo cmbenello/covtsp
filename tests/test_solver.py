@@ -95,17 +95,21 @@ class TestLocalSearch:
         assert improved_time <= greedy_route.total_time_seconds or improved_time < 0
 
     def test_greedy_beats_random(self, time_expanded, toy_parsed, greedy_route):
-        """Greedy solution should generally be faster than random ordering."""
+        """Greedy's station order should be at least as fast as random ones."""
         _, random_time = random_order_baseline(
             time_expanded, "S1", toy_parsed.required_station_ids,
             start_time=6 * 3600, n_trials=5,
         )
 
-        # Greedy should be at least as good as the best random trial
-        # (with enough trials random might occasionally match, so we just check it runs)
-        assert greedy_route.total_time_seconds > 0
-        if random_time > 0:
-            assert greedy_route.total_time_seconds <= random_time * 1.5  # generous margin
+        # The baseline ignores waits for trains, so time greedy's order the same way
+        # (total_time_seconds includes them)
+        order = list(dict.fromkeys(v["station_id"] for v in greedy_route.visits))
+        optimizer = LocalSearchOptimizer(time_expanded, start_time=6 * 3600)
+        greedy_time = optimizer._simulate_time(order)
+
+        # Greedy's order is within 5% of the best of all 362,880 orders, so with a
+        # 10% margin a lucky random order can't fail this
+        assert 0 < greedy_time <= random_time * 1.1
 
 
 class TestLPBound:
