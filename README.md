@@ -2,7 +2,7 @@
 
 A research-grade Covering TSP solver for transit coverage optimization. Finds near-optimal routes through any city's transit network using real GTFS timetable data, with LP relaxation bounds proving solution quality.
 
-Built from the London Tube Challenge — visiting all 272 Underground stations as fast as possible. The current Guinness World Record is 17h45m. **Our automated solver achieves 16h57m — 48 minutes faster than the world record.**
+Built from the London Tube Challenge — visiting all 272 Underground stations as fast as possible. The current Guinness World Record is 17h45m. **Our automated solver achieves 16h45m — 60 minutes faster than the world record.**
 
 ### Results: Solver Improvement Over Time
 
@@ -15,7 +15,9 @@ Built from the London Tube Challenge — visiting all 272 Underground stations a
 | 8 | 17h12m | Upminster | 06:15 | Randomized (eps=0.05) | **-33 min** |
 | 15 | 17h01m | Upminster | 05:57 | Randomized (eps=0.05) | **-44 min** |
 | 16 | 16h58m | Upminster | 05:59 | Randomized (eps=0.05) | **-47 min** |
-| **17** | **16h57m** | **Upminster** | **06:02** | **Randomized (eps=0.05)** | **-48 min** |
+| 17 | 16h57m | Upminster | 06:02 | Randomized (eps=0.05) | **-48 min** |
+| 18 | 16h53m | Upminster | 06:05 | Randomized (eps=0.1) | **-52 min** |
+| **19** | **16h45m** | **Upminster** | **06:09** | **Randomized (eps=0.1)** | **-60 min** |
 
 The solver uses running-mode transfers (18 km/h base) between stations, matching the real-world Tube Challenge where participants run between connections.
 
