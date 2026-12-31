@@ -1,5 +1,7 @@
 # Open Transit Optimizer
 
+![Tests](https://github.com/cmbenello/covtsp/actions/workflows/tests.yml/badge.svg?branch=main)
+
 A research-grade Covering TSP solver for transit coverage optimization. Finds near-optimal routes through any city's transit network using real GTFS timetable data, with LP relaxation bounds proving solution quality.
 
 Built from the London Tube Challenge — visiting all 272 Underground stations as fast as possible. The current [Guinness World Record](https://www.guinnessworldrecords.com/world-records/677236-fastest-time-to-travel-to-all-london-underground-stations) is 17h46m48s. **Our automated solver achieves 16h45m — 62 minutes faster than the world record.**
@@ -112,7 +114,7 @@ src/
 python -m pytest tests/ -v
 ```
 
-115 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity. 28 of them use the real London feed from March 2026 (1.5 GB, not in the repo) and are skipped without it.
+115 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity. 28 of them use the real London feed from March 2026 (1.5 GB, not in the repo) and are skipped without it. The rest run on GitHub on every push.
 
 ## Key Concepts
 
