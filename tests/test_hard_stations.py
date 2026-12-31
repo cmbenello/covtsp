@@ -27,7 +27,7 @@ HATTON_CROSS_ID = "940GZZLUHNX"  # Approach station for T4
 
 
 @pytest.fixture(scope="module")
-def london_data():
+def london_data(london_feed):
     config = load_config(LONDON_CONFIG)
     parser = GTFSParser(config)
     parsed = parser.parse(target_date=TARGET_DATE)

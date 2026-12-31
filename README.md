@@ -112,7 +112,7 @@ src/
 python -m pytest tests/ -v
 ```
 
-115 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity.
+115 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity. 28 of them use the real London feed from March 2026 (1.5 GB, not in the repo) and are skipped without it.
 
 ## Key Concepts
 

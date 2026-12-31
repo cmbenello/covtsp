@@ -41,7 +41,7 @@
 ## TEG Stats
 - TEG: 160,553 nodes, 1,262,857 edges
 - Walking transfers: 1,940
-- Movement mode: run (18 km/h base, piecewise 22/18/14 km/h by distance)
+- Movement mode: run (18 km/h base, piecewise 20.7/18/16.2 km/h by distance)
 
 ## Key Algorithmic Insights
 

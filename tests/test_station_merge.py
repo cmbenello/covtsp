@@ -13,7 +13,7 @@ TARGET_DATE = date(2026, 3, 24)
 
 
 @pytest.fixture(scope="module")
-def london_parsed():
+def london_parsed(london_feed):
     config = load_config(LONDON_CONFIG)
     parser = GTFSParser(config)
     return parser.parse(target_date=TARGET_DATE)

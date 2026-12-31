@@ -9,6 +9,7 @@ import pytest
 
 from src.gtfs.parser import Station, WalkingTransfer
 from src.gtfs.walking import (
+    _batch_google_distances,
     compute_google_walking_transfers,
     load_walking_cache,
     save_walking_cache,
@@ -93,10 +94,14 @@ class TestWithCache:
 
 
 class TestApiMocking:
-    def test_batch_api_call(self, sample_pairs, tmp_cache):
+    def test_batch_api_call(self, sample_stations):
         """Mock the API response and verify correct parsing."""
+        s1, s2, s3 = sample_stations
+        pairs = [
+            (s1.station_id, s1.lat, s1.lon, dest.station_id, dest.lat, dest.lon)
+            for dest in (s2, s3)
+        ]
         mock_response = MagicMock()
-        mock_response.status_code = 200
         mock_response.json.return_value = {
             "status": "OK",
             "rows": [{
@@ -105,27 +110,30 @@ class TestApiMocking:
                         "status": "OK",
                         "duration": {"value": 240, "text": "4 mins"},
                         "distance": {"value": 312, "text": "0.3 km"},
-                    }
+                    },
+                    {"status": "ZERO_RESULTS"},
                 ]
             }],
         }
 
+        with patch("src.gtfs.walking.requests.get", return_value=mock_response) as mock_get:
+            result = _batch_google_distances(pairs, "test-key")
+
+        # Both destinations share an origin, so they go in one request
+        assert mock_get.call_count == 1
+        # The pair with no walking route is left out
+        assert result == {"S1|S2": {"walk_time_seconds": 240, "distance_meters": 312}}
+
+    def test_no_live_api_call(self, sample_pairs, tmp_cache):
+        """The solver only reads the cache: a missing pair is skipped, not fetched."""
+        save_walking_cache(tmp_cache, {"S1|S2": {"walk_time_seconds": 240, "distance_meters": 312}})
+
         with patch.dict(os.environ, {"GOOGLE_MAPS_API_KEY": "test-key"}):
-            with patch("src.gtfs.walking.requests.get", return_value=mock_response) as mock_get:
+            with patch("src.gtfs.walking.requests.get") as mock_get:
                 result = compute_google_walking_transfers(sample_pairs, tmp_cache)
 
-        assert result is not None
-        assert mock_get.called
-        # Should have made API calls for uncached pairs
-        assert len(result) > 0
-
-    def test_api_error_returns_none(self, sample_pairs, tmp_cache):
-        """If the API raises an exception, should return None (fallback)."""
-        with patch.dict(os.environ, {"GOOGLE_MAPS_API_KEY": "test-key"}):
-            with patch("src.gtfs.walking.requests.get", side_effect=Exception("API down")):
-                result = compute_google_walking_transfers(sample_pairs, tmp_cache)
-
-        assert result is None
+        assert not mock_get.called
+        assert [(t.from_station_id, t.to_station_id) for t in result] == [("S1", "S2")]
 
 
 class TestParserIntegration:
@@ -181,12 +189,13 @@ class TestRunningMode:
             station_count=0, movement_mode="run", running_speed_kmh=10.0,
         )
         assert cfg.effective_speed_kmh == 10.0
-        # Short sprint: 1.2x base
-        assert cfg.effective_speed_for_distance(200) == 12.0
-        # Medium: 1.0x base
-        assert cfg.effective_speed_for_distance(1000) == 10.0
-        # Long: 0.8x base
-        assert cfg.effective_speed_for_distance(3000) == 8.0
+        # Under 500 m: 1.15x base
+        assert cfg.effective_speed_for_distance(200) == pytest.approx(11.5)
+        # 500 m to 10 km: base, which is 10k race pace
+        assert cfg.effective_speed_for_distance(500) == pytest.approx(10.0)
+        assert cfg.effective_speed_for_distance(3000) == pytest.approx(10.0)
+        # Over 10 km: 0.9x base
+        assert cfg.effective_speed_for_distance(12000) == pytest.approx(9.0)
 
     def test_effective_speed_custom_base(self):
         from src.config import CityConfig
@@ -195,9 +204,9 @@ class TestRunningMode:
             city_name="Test", gtfs_url="", gtfs_path="test",
             station_count=0, movement_mode="run", running_speed_kmh=12.0,
         )
-        assert abs(cfg.effective_speed_for_distance(200) - 14.4) < 0.01
-        assert cfg.effective_speed_for_distance(1000) == 12.0
-        assert abs(cfg.effective_speed_for_distance(3000) - 9.6) < 0.01
+        assert cfg.effective_speed_for_distance(200) == pytest.approx(13.8)
+        assert cfg.effective_speed_for_distance(1000) == pytest.approx(12.0)
+        assert cfg.effective_speed_for_distance(12000) == pytest.approx(10.8)
 
     def test_run_mode_transfers_faster_than_walk(self, tmp_path):
         """Running mode should produce faster transfer times than walking."""
@@ -253,9 +262,9 @@ class TestRunningMode:
         ]
 
         scaled = parser._scale_transfers_for_running(transfers)
-        # 400m is <500m, so run speed = 12 km/h. Scale = 5/12 ≈ 0.417
-        assert scaled[0].walk_time_seconds == int(300 * 5.0 / 12.0)
-        assert scaled[1].walk_time_seconds == int(310 * 5.0 / 12.0)
+        # 400m is <500m, so run speed = 11.5 km/h. Scale = 5/11.5 ≈ 0.435
+        assert scaled[0].walk_time_seconds == int(300 * 5.0 / 11.5)
+        assert scaled[1].walk_time_seconds == int(310 * 5.0 / 11.5)
 
     def test_larger_max_distance_more_pairs(self, tmp_path):
         """Larger max_walk_distance_m should find more station pairs."""
