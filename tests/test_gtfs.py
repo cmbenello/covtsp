@@ -11,6 +11,9 @@ from src.gtfs.calendar import get_active_services
 
 
 TOY_CONFIG = "configs/toy.yaml"
+CALENDAR_HEADER = (
+    "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+)
 
 
 @pytest.fixture
@@ -67,6 +70,32 @@ class TestCalendar:
         """No services should be active outside the calendar range."""
         active = get_active_services(toy_config.data_dir, date(2025, 6, 1))
         assert len(active) == 0
+
+    def test_exceptions_apply_on_their_own_date(self, tmp_path):
+        """calendar_dates.txt can add or remove a service for a single day."""
+        (tmp_path / "calendar.txt").write_text(CALENDAR_HEADER + "WD,1,1,1,1,1,0,0,20240101,20241231\n")
+        (tmp_path / "calendar_dates.txt").write_text(
+            "service_id,date,exception_type\n"
+            "WD,20240506,2\n"
+            "HOLIDAY,20240506,1\n"
+        )
+        assert get_active_services(tmp_path, date(2024, 5, 3)) == {"WD"}  # Friday
+        assert get_active_services(tmp_path, date(2024, 5, 6)) == {"HOLIDAY"}  # Monday
+        assert get_active_services(tmp_path, date(2024, 5, 7)) == {"WD"}  # Tuesday
+
+    def test_padded_and_missing_dates(self, tmp_path):
+        """Spaces around a date are ignored, and so is a row with no date."""
+        (tmp_path / "calendar.txt").write_text(
+            CALENDAR_HEADER
+            + "PADDED,1,1,1,1,1,0,0, 20240101,20241231 \n"
+            + "NO_END,1,1,1,1,1,0,0,20240101,\n"
+        )
+        (tmp_path / "calendar_dates.txt").write_text(
+            "service_id,date,exception_type\n"
+            "EXTRA, 20240506 ,1\n"
+            "NO_DATE,,1\n"
+        )
+        assert get_active_services(tmp_path, date(2024, 5, 6)) == {"PADDED", "EXTRA"}
 
 
 class TestGTFSParser:

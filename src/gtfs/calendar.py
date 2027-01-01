@@ -26,9 +26,11 @@ def get_active_services(gtfs_dir: str | Path, target_date: date) -> set[str]:
     # Step 1: Check calendar.txt for regular service
     calendar_path = gtfs_dir / "calendar.txt"
     if calendar_path.exists():
-        cal = pd.read_csv(calendar_path, dtype={"service_id": str})
-        cal["start_date"] = pd.to_datetime(cal["start_date"], format="%Y%m%d")
-        cal["end_date"] = pd.to_datetime(cal["end_date"], format="%Y%m%d")
+        # Dates are read as text: pandas 4 will take a number like 20240101 for an epoch.
+        # strip() is for feeds that pad their fields with spaces.
+        cal = pd.read_csv(calendar_path, dtype={"service_id": str, "start_date": str, "end_date": str})
+        cal["start_date"] = pd.to_datetime(cal["start_date"].str.strip(), format="%Y%m%d")
+        cal["end_date"] = pd.to_datetime(cal["end_date"].str.strip(), format="%Y%m%d")
 
         target_dt = datetime.combine(target_date, datetime.min.time())
         day_name = DAY_COLUMNS[target_date.weekday()]
@@ -40,8 +42,8 @@ def get_active_services(gtfs_dir: str | Path, target_date: date) -> set[str]:
     # Step 2: Apply exceptions from calendar_dates.txt
     dates_path = gtfs_dir / "calendar_dates.txt"
     if dates_path.exists():
-        cal_dates = pd.read_csv(dates_path, dtype={"service_id": str})
-        cal_dates["date"] = pd.to_datetime(cal_dates["date"], format="%Y%m%d")
+        cal_dates = pd.read_csv(dates_path, dtype={"service_id": str, "date": str})
+        cal_dates["date"] = pd.to_datetime(cal_dates["date"].str.strip(), format="%Y%m%d")
 
         target_dt = datetime.combine(target_date, datetime.min.time())
         for _, row in cal_dates.iterrows():

@@ -434,8 +434,9 @@ def _fetch_gtfs_disruptions(config: CityConfig, dates: list[date]) -> list[dict]
 
     removals_by_date: dict[str, int] = {}
     if dates_path.exists():
-        cal_dates = pd.read_csv(dates_path, dtype={"service_id": str})
-        cal_dates["date_parsed"] = pd.to_datetime(cal_dates["date"], format="%Y%m%d")
+        # Dates are read as text, as in src/gtfs/calendar.py
+        cal_dates = pd.read_csv(dates_path, dtype={"service_id": str, "date": str})
+        cal_dates["date_parsed"] = pd.to_datetime(cal_dates["date"].str.strip(), format="%Y%m%d")
         for d in dates:
             target_dt = datetime.combine(d, datetime.min.time())
             day_exceptions = cal_dates[

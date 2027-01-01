@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.best_day import (
+    _fetch_gtfs_disruptions,
     _score_weather,
     _weather_summary,
     _default_weather,
@@ -107,6 +108,24 @@ class TestSampleDatesByType:
         assert "weekday" in samples
         assert "saturday" in samples
         assert "sunday" in samples
+
+
+# ── Disruptions ─────────────────────────────────────────────────────────────
+
+
+class TestGtfsDisruptions:
+    def test_counts_services_removed_on_each_date(self, tmp_path):
+        (tmp_path / "calendar_dates.txt").write_text(
+            "service_id,date,exception_type\n"
+            "A,20240506,2\n"
+            "B,20240506,2\n"
+            "A,20240507,2\n"
+            "C,20240508,1\n"  # an added service isn't a disruption
+        )
+        dates = [date(2024, 5, 6), date(2024, 5, 7), date(2024, 5, 8)]
+        days = _fetch_gtfs_disruptions(MagicMock(data_dir=tmp_path), dates)
+        assert [d["count"] for d in days] == [2, 1, 0]
+        assert [d["score"] for d in days] == [40, 70, 100]
 
 
 # ── Recommendation Text ─────────────────────────────────────────────────────
