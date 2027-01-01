@@ -92,7 +92,13 @@ class TestLocalSearch:
             station_order, toy_parsed.required_station_ids, max_iterations=50
         )
 
-        assert improved_time <= greedy_route.total_time_seconds or improved_time < 0
+        # Same stations, and the time returned is the time of the order returned
+        assert sorted(improved_order) == sorted(station_order)
+        assert improved_time == ls._simulate_time(improved_order)
+
+        # Local search ignores waits for trains, so time greedy's order the same way
+        # (total_time_seconds includes them)
+        assert 0 < improved_time <= ls._simulate_time(station_order)
 
     def test_greedy_beats_random(self, time_expanded, toy_parsed, greedy_route):
         """Greedy's station order should be at least as fast as random ones."""
