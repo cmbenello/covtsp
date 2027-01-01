@@ -1,6 +1,7 @@
 """Tests for GTFS parsing and calendar filtering."""
 
 from datetime import date
+from itertools import permutations
 from pathlib import Path
 
 import pytest
@@ -123,11 +124,17 @@ class TestGTFSParser:
         """All 10 stations should be required."""
         assert len(toy_parsed.required_station_ids) == 10
 
-    def test_walking_transfers(self, toy_parsed):
-        """Should compute walking transfers between nearby stations."""
-        # With max 800m walk distance and our toy station positions,
-        # there should be at least some walking transfers
-        assert len(toy_parsed.walking_transfers) >= 0  # may be 0 if stations are far apart
+    def test_walking_transfers(self, toy_config, toy_parsed):
+        """Every pair of stations within the walking limit gets a transfer each way."""
+        within_limit = {
+            (a.station_id, b.station_id)
+            for a, b in permutations(toy_parsed.stations.values(), 2)
+            if _haversine_meters(a.lat, a.lon, b.lat, b.lon) <= toy_config.max_walk_distance_m
+        }
+        # S6 and S10 are 727m apart, mostly east-west (the limit is 800m)
+        assert within_limit == {("S6", "S10"), ("S10", "S6")}
+        found = {(t.from_station_id, t.to_station_id) for t in toy_parsed.walking_transfers}
+        assert found == within_limit
 
     def test_no_weekend_segments_on_weekday(self, toy_config):
         """Weekend-only services should not appear on a weekday parse."""

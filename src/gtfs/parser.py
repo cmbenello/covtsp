@@ -582,9 +582,12 @@ class GTFSParser:
         station_list = list(stations.values())
         coords = np.array([[s.lat, s.lon] for s in station_list])
 
-        # Convert max walk distance to approximate degrees for KD-tree query
-        # 1 degree lat ≈ 111km
-        max_deg = self.config.max_walk_distance_m / 111_000
+        # Convert max walk distance to approximate degrees for KD-tree query.
+        # 1 degree lat ≈ 111km, but 1 degree lon is shorter (≈ 69km in London). Use the
+        # shorter one so east-west pairs aren't missed: the exact distance check below
+        # drops any pair that is too far apart.
+        max_lat = np.radians(np.abs(coords[:, 0]).max())
+        max_deg = self.config.max_walk_distance_m / (111_000 * np.cos(max_lat))
 
         tree = KDTree(coords)
         pairs = tree.query_pairs(max_deg)

@@ -244,7 +244,9 @@ def main(config, dry_run, max_distance, branch_terminus, prune_vs_train):
         from scipy.spatial import KDTree
         coords = np.array([[s.lat, s.lon] for s in stations])
         tree = KDTree(coords)
-        max_deg = max_distance / 111_000
+        # Degrees of longitude are shorter than degrees of latitude: see src/gtfs/parser.py
+        max_lat = np.radians(np.abs(coords[:, 0]).max())
+        max_deg = max_distance / (111_000 * np.cos(max_lat))
         pairs_idx = tree.query_pairs(max_deg)
 
         station_pairs: list[tuple[Station, Station]] = []
