@@ -29,6 +29,7 @@ HATTON_CROSS_ID = "940GZZLUHNX"  # Approach station for T4
 @pytest.fixture(scope="module")
 def london_data(london_feed):
     config = load_config(LONDON_CONFIG)
+    config.change_times = None  # these numbers were worked out with instant changes
     parser = GTFSParser(config)
     parsed = parser.parse(target_date=TARGET_DATE)
     teg = TimeExpandedGraph.from_gtfs(parsed)

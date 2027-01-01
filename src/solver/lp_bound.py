@@ -178,10 +178,11 @@ def compute_lp_bound_time_expanded(
         in_flow = pulp.lpSum(x[e] for e in in_edges[node] if e in x)
         out_flow = pulp.lpSum(x[e] for e in out_edges[node] if e in x)
 
+        name = "_".join(str(part) for part in node)
         if node in start_nodes:
-            prob += out_flow - in_flow >= 0, f"start_{node[0]}_{node[1]}"
+            prob += out_flow - in_flow >= 0, f"start_{name}"
         else:
-            prob += in_flow >= out_flow, f"cons_{node[0]}_{node[1]}"
+            prob += in_flow >= out_flow, f"cons_{name}"
 
     # At least one start node must have outflow
     prob += pulp.lpSum(

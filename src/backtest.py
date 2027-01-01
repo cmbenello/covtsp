@@ -808,11 +808,11 @@ def backtest(
         diagnoses = []
         for sid in sorted(missed_ids):
             name = parsed.stations[sid].name if sid in parsed.stations else sid
-            if sid not in teg._station_nodes or not teg._station_nodes[sid]:
+            if not teg.nodes_at(sid):
                 reason = "no GTFS service on date"
             elif not any(
                 teg.graph.has_edge(pred, node)
-                for node in teg._station_nodes[sid]
+                for node in teg.nodes_at(sid)
                 for pred in teg.graph.predecessors(node)
                 if pred[0] != sid
             ):
@@ -876,6 +876,7 @@ def backtest(
         },
         "route": best_route.visits,
         "walk_segments": best_route.walk_segments,
+        "changes": best_route.changes,
         "graph_stats": {
             "teg_nodes": teg.node_count,
             "teg_edges": teg.edge_count,
@@ -890,6 +891,8 @@ def backtest(
             "movement_mode": config.movement_mode,
             "running_speed_kmh": config.running_speed_kmh if config.movement_mode == "run" else None,
             "max_walk_distance_m": config.max_walk_distance_m,
+            "change_times": config.change_times,
+            "change_speed": config.change_speed if config.change_times else None,
         },
     }
 

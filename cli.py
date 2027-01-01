@@ -3,6 +3,8 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import json
+import math
 from datetime import date, datetime
 from pathlib import Path
 
@@ -44,7 +46,9 @@ def download(config, force):
 @click.option("--solver", default="greedy", type=click.Choice(["greedy", "segment", "static", "sweep"]), help="Solver type (sweep = fast NN from every station)")
 @click.option("--run-mode", is_flag=True, help="Use running speed for transfers (overrides config)")
 @click.option("--run-speed", default=None, type=float, help="Running speed in km/h (overrides config)")
-def solve(config, target_date, output, lookahead, iterations, teg_lp, solver, run_mode, run_speed):
+@click.option("--change-speed", default=None, type=click.FloatRange(min=0, min_open=True), help="How many times faster than the official times you change trains (overrides config)")
+@click.option("--instant-changes", is_flag=True, help="Let changing trains take no time")
+def solve(config, target_date, output, lookahead, iterations, teg_lp, solver, run_mode, run_speed, change_speed, instant_changes):
     """Run the full solver on a city's GTFS data for a given date."""
     cfg = load_config(config)
 
@@ -53,6 +57,10 @@ def solve(config, target_date, output, lookahead, iterations, teg_lp, solver, ru
     if run_speed is not None:
         cfg.running_speed_kmh = run_speed
         cfg.movement_mode = "run"
+    if change_speed is not None:
+        cfg.change_speed = change_speed
+    if instant_changes:
+        cfg.change_times = None
 
     try:
         dt = datetime.strptime(target_date, "%Y-%m-%d").date()
@@ -74,6 +82,54 @@ def solve(config, target_date, output, lookahead, iterations, teg_lp, solver, ru
 
     if "error" in results:
         console.print(f"[red]Error: {results['error']}[/red]")
+
+
+def _minutes(seconds: int) -> str:
+    return f"{seconds // 60}m{seconds % 60:02d}s"
+
+
+def _short(station: str) -> str:
+    return station.removesuffix(" Underground Station").removesuffix(" (Berlin)")
+
+
+@cli.command()
+@click.argument("route", type=click.Path(exists=True, dir_okay=False))
+@click.option("--speed", default=None, type=click.FloatRange(min=0, min_open=True), help="Try another speed: 1 is the official pace, 2 is twice as fast")
+def changes(route, speed):
+    """Compare each change in a solved ROUTE (a JSON file from solve) with its official time."""
+    with open(route) as f:
+        solved = json.load(f)
+    rows = solved.get("changes")
+    if not rows:
+        console.print("[yellow]This route was solved without change times.[/yellow]")
+        return
+    planned = solved["solver_params"]["change_speed"]
+    speed = speed or planned
+
+    table = Table(title=f"Changing trains at {speed:g}x the official speed")
+    table.add_column("Time")
+    table.add_column("Change")
+    for column in ("Official", f"At {speed:g}x", "You have", "Speed needed"):
+        table.add_column(column, justify="right")
+
+    made = {1.0: 0, speed: 0}
+    for row in rows:
+        official, available = row["official_seconds"], row["available_seconds"]
+        for s in made:
+            made[s] += math.ceil(official / s) <= available
+        yours = math.ceil(official / speed)
+        where = _short(row["station"])
+        if row["to_station"] != row["station"]:
+            where += f" → {_short(row['to_station'])}"
+        table.add_row(
+            row["arrival"], f"{where}: {row['from_line']} → {row['to_line']}",
+            _minutes(official), _minutes(yours), _minutes(available),
+            f"{official / available:.1f}x" if available > 0 else "never",
+            style="" if yours <= available else "red",
+        )
+    console.print(table)
+    console.print(f"{len(rows)} changes. You make {made[1.0]} of them at the official speed"
+                  + (f" and {made[speed]} at {speed:g}x." if speed != 1 else "."))
 
 
 @cli.command()
@@ -133,6 +189,9 @@ def info(config):
     table.add_row("Movement mode", cfg.movement_mode)
     table.add_row("Effective speed", f"{cfg.effective_speed_kmh} km/h")
     table.add_row("Max transfer distance", f"{cfg.max_walk_distance_m} m")
+    table.add_row("Change times", cfg.change_times or "(instant)")
+    if cfg.change_times:
+        table.add_row("Change speed", f"{cfg.change_speed:g}x the official speed")
     table.add_row("Start station", cfg.start_station or "(auto)")
     table.add_row("Time window", f"{cfg.time_window.start} - {cfg.time_window.end}")
     table.add_row("Data exists", str(cfg.data_dir.exists()))
@@ -146,8 +205,6 @@ def info(config):
 @click.option("--output", "-o", default=None, help="Output JSON path (default: web/best-day-{city}.json)")
 def best_day(config, days, output):
     """Analyze upcoming dates and recommend the best day for a transit challenge."""
-    import json
-
     cfg = load_config(config)
     city_slug = cfg.gtfs_path  # london, nyc, berlin
 

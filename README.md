@@ -56,6 +56,9 @@ python cli.py download --config configs/london.yaml
 # Solve on real London data
 python cli.py solve --config configs/london.yaml --date 2024-03-15 --output results/london.json
 
+# See what each change of trains takes, officially and at your speed
+python cli.py changes results/london.json
+
 # View config info
 python cli.py info --config configs/london.yaml
 
@@ -99,6 +102,7 @@ src/
 ├── gtfs/
 │   ├── parser.py           # GTFS file parsing + station grouping
 │   ├── calendar.py         # Date-aware service filtering
+│   ├── change_times.py     # Time to change trains, platform to platform
 │   └── download.py         # GTFS feed downloader
 ├── solver/
 │   ├── greedy.py           # Greedy nearest-unvisited with lookahead
@@ -114,11 +118,12 @@ src/
 python -m pytest tests/ -v
 ```
 
-118 tests covering GTFS parsing, graph construction, solver correctness, and LP bound validity. 28 of them use the real London feed from March 2026 (1.5 GB, not in the repo) and are skipped without it. The rest run on GitHub on every push.
+159 tests covering GTFS parsing, graph construction, change times, solver correctness, and LP bound validity. 28 of them use the real London feed from March 2026 (1.5 GB, not in the repo) and are skipped without it. The rest run on GitHub on every push.
 
 ## Key Concepts
 
 - **Time-Expanded Graph**: Nodes are (station, time) pairs. Edges: transit arcs, waiting arcs, walking transfers. Required because train schedules make the graph time-dependent.
+- **Change Times**: Changing platform takes the official time, divided by how much faster than that you are. See [docs/change-times.md](docs/change-times.md).
 - **Covering TSP**: Visit a required subset of nodes (not all), no return to start. NP-hard.
 - **LP Relaxation**: Relax integer constraints to get a lower bound. The gap between the heuristic solution and this bound proves solution quality.
 - **GTFS**: General Transit Feed Specification — the universal format for transit timetable data.

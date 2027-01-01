@@ -5,6 +5,8 @@ station_count: 475
 route_type_filter: [1]  # 1 = Metro/Subway
 walking_speed_kmh: 5.0
 max_walk_distance_m: 400
+change_times: transfers.txt  # time to change trains, from the feed; null = none (see docs/change-times.md)
+change_speed: 1.0            # how many times faster than the feed you change
 start_station: null
 time_window:
   start: "05:00"

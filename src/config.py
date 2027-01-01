@@ -72,6 +72,10 @@ class CityConfig:
     # connections without requiring visiting their stops.
     # e.g. route_type_filter=[1] (Underground required), transit_route_types=[0,1,2,3] (use everything)
     transit_route_types: list[int] | None = None  # None = same as route_type_filter
+    # Where to find the time it takes to change trains: a CSV file, or "pathways.txt" or
+    # "transfers.txt" in the city's GTFS feed (see src/gtfs/change_times.py).
+    change_times: str | None = None  # None = changing takes no time
+    change_speed: float = 1.0  # how many times faster than the official times you move
 
     @property
     def data_dir(self) -> Path:
@@ -152,4 +156,6 @@ def load_config(config_path: str | Path) -> CityConfig:
         movement_mode=raw.get("movement_mode", "walk"),
         hard_stations=hard_stations,
         transit_route_types=raw.get("transit_route_types"),
+        change_times=raw.get("change_times"),
+        change_speed=raw.get("change_speed", 1.0),
     )

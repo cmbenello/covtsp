@@ -8,6 +8,8 @@ walking_speed_kmh: 5.0
 max_walk_distance_m: 20000  # 20km covers even long running legs between stations
 running_speed_kmh: 18.0    # base running speed (piecewise: 20.7/18/16.2 km/h by distance) — super athletic young male, ~10k in 33min
 movement_mode: run          # "walk" or "run" — run mode for tube challenge
+change_times: data/change_times/london.csv  # time to change trains, from TfL; null = none (see docs/change-times.md)
+change_speed: 2.0           # how many times faster than TfL you change — 2 is about a normal walk
 start_station: null  # solver picks best start
 time_window:
   start: "05:30"

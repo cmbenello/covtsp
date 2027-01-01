@@ -1,13 +1,17 @@
 """Time-expanded graph: nodes are (station, time) pairs."""
 
+from bisect import bisect_left
 from dataclasses import dataclass, field
+from operator import itemgetter
 
 import networkx as nx
 
+from src.gtfs.change_times import STREET
 from src.gtfs.parser import ParsedGTFS, WalkingTransfer
 
 
-# Type alias for time-expanded nodes
+# Type alias for time-expanded nodes. When changing trains takes time, nodes have two more
+# parts that say where in the station you are (see TimeExpandedGraph._add_platforms).
 TENode = tuple[str, int]  # (station_id, time_seconds)
 
 
@@ -19,6 +23,7 @@ class Route:
     total_time_seconds: int = 0
     stations_visited: int = 0
     walk_segments: list[dict] = field(default_factory=list)
+    changes: list[dict] = field(default_factory=list)  # time needed and available at each change
 
     def to_dict(self) -> dict:
         return {
@@ -26,6 +31,7 @@ class Route:
             "stations_visited": self.stations_visited,
             "route": self.visits,
             "walk_segments": self.walk_segments,
+            "changes": self.changes,
         }
 
 
@@ -46,6 +52,7 @@ class TimeExpandedGraph:
     - transit: ride a train from one station to the next
     - wait: wait at a station for the next departure
     - walk: walk between nearby stations
+    - change, enter, exit: move inside a station, when changing trains takes time
     """
 
     def __init__(self):
@@ -53,6 +60,8 @@ class TimeExpandedGraph:
         self._station_nodes: dict[str, list[TENode]] = {}  # station_id -> sorted time nodes
         self._station_names: dict[str, str] = {}
         self._station_coords: dict[str, tuple[float, float]] = {}  # station_id -> (lat, lon)
+        self._change_times = None  # None = changing trains takes no time
+        self._platform_nodes: dict[str, list[TENode]] = {}  # only filled when it does
 
     @classmethod
     def from_gtfs(cls, parsed: ParsedGTFS) -> "TimeExpandedGraph":
@@ -77,6 +86,10 @@ class TimeExpandedGraph:
             teg._station_nodes[sid] = [(sid, t) for t in sorted_times]
             for t in sorted_times:
                 teg.graph.add_node((sid, t), station_id=sid, time=t)
+
+        if parsed.change_times is not None:
+            teg._add_platforms(parsed)
+            return teg
 
         # Add transit arcs
         for seg in parsed.segments:
@@ -148,6 +161,140 @@ class TimeExpandedGraph:
                             distance_m=wt.distance_meters,
                         )
 
+    def _add_platforms(self, parsed: ParsedGTFS):
+        """Add the arcs of a network where changing trains takes time.
+
+        (station, time) nodes are then only where a route can start, on any platform.
+        From there on, nodes also say where you are:
+          (station, time, "arrive", platform): you just got off a train.
+          (station, time, "depart", platform): you board a train, or wait for the next.
+          (station, time, "enter", ...): you came on foot, to take a train from here.
+          ("street:" + station, time, "street", ""): you are outside, at a bus or DLR stop.
+
+        A train is the only way out of "enter", so a station you reach on foot counts only
+        when you leave it by train.
+        """
+        times = self._change_times = parsed.change_times
+
+        def connect(u: TENode, v: TENode, edge_type: str, **details):
+            self.graph.add_edge(u, v, weight=v[1] - u[1], edge_type=edge_type, **details)
+
+        def in_order(nodes: dict[str, set[TENode]]) -> dict[str, list[TENode]]:
+            """Sort each place's nodes by time, and let you wait from one to the next."""
+            ordered = {place: sorted(at) for place, at in nodes.items()}
+            for at in ordered.values():
+                for u, v in zip(at, at[1:]):
+                    connect(u, v, "wait")
+            return ordered
+
+        def first(nodes: list[TENode], time: int) -> TENode | None:
+            i = bisect_left(nodes, time, key=itemgetter(1))
+            return nodes[i] if i < len(nodes) else None
+
+        # Buses and the like have no platform: they stop on the street
+        trains, others = [], []
+        for seg in parsed.segments:
+            (trains if seg.from_stop_id else others).append(seg)
+
+        in_order({sid: set(nodes) for sid, nodes in self._station_nodes.items()})
+
+        # Trains, from platform to platform
+        departures: dict[str, set[TENode]] = {}  # by platform
+        arrivals: set[TENode] = set()
+        for seg in trains:
+            u = (seg.from_station_id, seg.departure_time, "depart", seg.from_stop_id)
+            v = (seg.to_station_id, seg.arrival_time, "arrive", seg.to_stop_id)
+            connect(u, v, "transit", route_name=seg.route_name, trip_id=seg.trip_id)
+            departures.setdefault(seg.from_stop_id, set()).add(u)
+            arrivals.add(v)
+        departures = in_order(departures)
+        platforms: dict[str, list[str]] = {}  # station -> the platforms trains leave from
+        for p, nodes in departures.items():
+            platforms.setdefault(nodes[0][0], []).append(p)
+            for v in nodes:
+                connect(v[:2], v, "wait")
+
+        # The latest moment to come in from the street for each train
+        entering: dict[str, set[TENode]] = {}  # by station
+        for p, nodes in departures.items():
+            way_in = times.planned(STREET, p)
+            for v in nodes:
+                u = (v[0], v[1] - way_in, "enter", "")
+                connect(u, v, "enter")
+                entering.setdefault(v[0], set()).add(u)
+        entering = in_order(entering)
+
+        # Buses and the like, from street to street
+        boarding: dict[str, set[TENode]] = {}  # by station
+        alighting: set[TENode] = set()
+        for seg in others:
+            u = (f"street:{seg.from_station_id}", seg.departure_time, "street", "")
+            v = (f"street:{seg.to_station_id}", seg.arrival_time, "street", "")
+            connect(u, v, "transit", route_name=seg.route_name, trip_id=seg.trip_id)
+            boarding.setdefault(seg.from_station_id, set()).add(u)
+            alighting.add(v)
+        boarding = in_order(boarding)
+
+        walks: dict[str, list[WalkingTransfer]] = {}
+        for wt in parsed.walking_transfers:
+            walks.setdefault(wt.from_station_id, []).append(wt)
+
+        def walk_on(u: TENode, station: str, outside: int):
+            """Go anywhere you can get to from the street, which you reach at `outside`."""
+            for wt in walks.get(station, []):
+                there = outside + wt.walk_time_seconds
+                for nodes in (entering, boarding):
+                    v = first(nodes.get(wt.to_station_id, []), there)
+                    if v:
+                        connect(u, v, "walk", walk_seconds=wt.walk_time_seconds,
+                                distance_m=wt.distance_meters)
+            v = first(boarding.get(station, []), outside)
+            if v and v != u:
+                connect(u, v, "exit")
+
+        for u in arrivals:
+            station, now, _, p = u
+            v = first(departures.get(p, []), now)
+            if v:
+                connect(u, v, "wait")
+            # Other platforms of this station, and of any station joined to it underground
+            near: dict[str, list[str]] = {station: platforms.get(station, [])}
+            for q in times.seconds.get(p, {}):
+                if q in departures and departures[q][0][0] != station:
+                    near.setdefault(departures[q][0][0], []).append(q)
+            for other, there in near.items():
+                nexts = [first(departures[q], now + times.planned(p, q)) for q in there if q != p]
+                nexts = [v for v in nexts if v]
+                start = u
+                if other != station and nexts:
+                    start = (other, now + min(times.planned(p, q) for q in there), "enter", p)
+                    connect(u, start, "change")
+                for v in nexts:
+                    connect(start, v, "change")
+            walk_on(u, station, now + times.planned(p, STREET))
+
+        for u in alighting:
+            station = u[0].removeprefix("street:")
+            v = first(entering.get(station, []), u[1])
+            if v:
+                connect(u, v, "enter")
+            walk_on(u, station, u[1])
+
+        for node in self.graph:
+            if len(node) > 2 and node[2] != "street":
+                self._platform_nodes.setdefault(node[0], []).append(node)
+        for nodes in self._platform_nodes.values():
+            nodes.sort(key=itemgetter(1))
+
+    @property
+    def changes_take_time(self) -> bool:
+        return self._change_times is not None
+
+    def nodes_at(self, station_id: str) -> list[TENode]:
+        """Every node where you have reached a station, in time order."""
+        nodes = self._platform_nodes if self._change_times else self._station_nodes
+        return nodes.get(station_id, [])
+
     def earliest_arrival(self, from_node: TENode, to_station_id: str) -> tuple[TENode | None, int, list]:
         """Find earliest arrival at a station from a given node.
 
@@ -159,7 +306,7 @@ class TimeExpandedGraph:
         """
         import heapq
 
-        target_nodes = set(self._station_nodes.get(to_station_id, []))
+        target_nodes = set(self.nodes_at(to_station_id))
         if not target_nodes:
             return None, -1, []
 
@@ -315,6 +462,12 @@ class TimeExpandedGraph:
         Returns:
             Dict of station_id -> (arrival_node, travel_time, path) for reachable stations.
         """
+        if self._change_times:  # a bigger graph, so stop when every station is found
+            return {
+                sid: (node, seconds, path) for sid, node, seconds, path
+                in self.earliest_arrival_k_nearest(from_node, station_ids, k=len(station_ids))
+            }
+
         try:
             lengths, paths = nx.single_source_dijkstra(
                 self.graph, from_node, weight="weight"
@@ -324,7 +477,7 @@ class TimeExpandedGraph:
 
         results = {}
         for sid in station_ids:
-            nodes = self._station_nodes.get(sid, [])
+            nodes = self.nodes_at(sid)
             best_node = None
             best_time = float("inf")
             for node in nodes:
@@ -343,6 +496,9 @@ class TimeExpandedGraph:
 
     def reconstruct_route(self, path: list[TENode], parsed: ParsedGTFS) -> Route:
         """Convert a path of time-expanded nodes into a human-readable Route."""
+        if self._change_times and path:
+            return self._reconstruct_with_changes(path)
+
         visits = []
         walk_segments = []
         visited_stations = set()
@@ -397,6 +553,80 @@ class TimeExpandedGraph:
             total_time_seconds=total_time,
             stations_visited=len(visited_stations),
             walk_segments=walk_segments,
+        )
+
+    def _reconstruct_with_changes(self, path: list[TENode]) -> Route:
+        """reconstruct_route for a network where changing trains takes time."""
+        times = self._change_times
+        if path[-1][2:3] == ("enter",):
+            # The last station only counts when a train leaves it, so ride one more stop
+            others = set(self._station_nodes) - {path[-1][0]}
+            path = path + self.earliest_arrival_nearest(path[-1], others)[3][1:]
+
+        visits, walk_segments, changes = [], [], []
+
+        def name(node: TENode) -> str:
+            sid = node[0].removeprefix("street:")
+            outside = " (outside)" if sid != node[0] else ""
+            return self._station_names.get(sid, sid) + outside
+
+        def visit(node: TENode, arrival: int, line: str, kind: str):
+            lat, lon = self._station_coords.get(node[0].removeprefix("street:"), (0, 0))
+            visits.append({
+                "station_id": node[0],
+                "station_name": name(node),
+                "arrival": _format_time(arrival),
+                "departure": _format_time(arrival),
+                "line": line,
+                "type": kind,
+                "lat": lat,
+                "lon": lon,
+            })
+
+        visit(path[0], path[0][1], "", "start")
+        train = None  # (trip, line) of the train you were last on
+        off = path[0]  # where you got off it
+        run = 0  # seconds on the street since then
+        for u, v in zip(path, path[1:]):
+            edge = self.graph.edges[u, v]
+            if edge["edge_type"] == "transit":
+                visits[-1]["departure"] = _format_time(u[1])
+                a, b = off[3] if train and off[3] else STREET, u[3] or STREET
+                if train and edge["trip_id"] != train[0] and (run or a != b):
+                    legs = [(a, STREET), (STREET, b)] if run else [(a, b)]
+                    changes.append({
+                        "station": name(off),
+                        "to_station": name(u),
+                        "from_line": train[1],
+                        "to_line": edge["route_name"],
+                        "arrival": _format_time(off[1]),
+                        "departure": _format_time(u[1]),
+                        "run_seconds": run,
+                        "official_seconds": sum(times.official(*leg) for leg in legs),
+                        "planned_seconds": sum(times.planned(*leg) for leg in legs),
+                        "available_seconds": u[1] - off[1] - run,
+                    })
+                train, off, run = (edge["trip_id"], edge["route_name"]), v, 0
+                visit(v, v[1], edge["route_name"], "transit")
+            elif edge["edge_type"] == "walk":
+                run = edge["walk_seconds"]
+                outside = off[1] + times.planned(off[3] or STREET, STREET)
+                visit(v, outside + run, "", "walk")
+                walk_segments.append({
+                    "from_station": name(u),
+                    "to_station": name(v),
+                    "walk_seconds": run,
+                    "distance_m": edge["distance_m"],
+                })
+            elif v[0] != u[0] and v[2] == "enter":  # joined underground, or in from a bus stop
+                visit(v, v[1], "", "walk")
+
+        return Route(
+            visits=visits,
+            total_time_seconds=path[-1][1] - path[0][1],
+            stations_visited=len({n[0] for n in path if not n[0].startswith("street:")}),
+            walk_segments=walk_segments,
+            changes=changes,
         )
 
     def _build_static_cache(self):

@@ -10,6 +10,7 @@ from scipy.spatial import KDTree
 from src.config import CityConfig
 
 from .calendar import get_active_services
+from .change_times import ChangeTimes, load_change_times
 
 
 @dataclass
@@ -34,6 +35,8 @@ class TripSegment:
     to_station_id: str
     departure_time: int  # seconds since midnight
     arrival_time: int  # seconds since midnight
+    from_stop_id: str = ""  # platform; empty for buses and the like, which stop on the street
+    to_stop_id: str = ""
 
 
 @dataclass
@@ -54,6 +57,7 @@ class ParsedGTFS:
     segments: list[TripSegment]
     walking_transfers: list[WalkingTransfer]
     required_station_ids: set[str]
+    change_times: ChangeTimes | None = None  # None = changing trains takes no time
 
 
 def _parse_time(time_str: str) -> int:
@@ -106,6 +110,12 @@ class GTFSParser:
                 f"Check merge_stations and excluded_stations config."
             )
 
+        platforms = {}
+        for seg in segments:
+            platforms[seg.from_stop_id] = seg.from_station_id
+            platforms[seg.to_stop_id] = seg.to_station_id
+        change_times = load_change_times(self.config, platforms)
+
         # Add extra transit segments from additional route types (buses, DLR, etc.)
         # These provide faster connections between required stations without
         # adding new required stops.
@@ -125,6 +135,7 @@ class GTFSParser:
             segments=segments,
             walking_transfers=walking,
             required_station_ids=required,
+            change_times=change_times,
         )
 
     def _parse_stations(self) -> dict[str, Station]:
@@ -413,6 +424,8 @@ class GTFSParser:
                             to_station_id=to_station,
                             departure_time=dep,
                             arrival_time=arr,
+                            from_stop_id=from_stop,
+                            to_stop_id=to_stop,
                         ))
                 prev = curr
 

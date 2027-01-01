@@ -6,6 +6,9 @@ from dataclasses import dataclass
 
 from src.graph.time_expanded import Route, TENode, TimeExpandedGraph, _format_time
 
+# When changing trains takes time, a station that takes longer than this to reach isn't first
+MAX_PREFIX_TRIP = 2 * 3600
+
 
 class GreedySolver:
     """Greedy solver for the Covering TSP on a time-expanded graph.
@@ -218,6 +221,11 @@ class GreedySolver:
                 current_node, prefix_sid
             )
             if arr_node is None:
+                continue
+            if self.graph.changes_take_time and travel_time > MAX_PREFIX_TRIP:
+                # No train there for hours: come back an hour before the next one
+                last = self.graph._station_nodes[prefix_sid][-1][1]
+                forced.append((prefix_sid, arr_node[1] - 3600, last))
                 continue
             full_path.extend(path[1:])
             current_node = arr_node
@@ -803,6 +811,9 @@ class GreedySolver:
         unvisited.discard(start_station)
         full_path: list[TENode] = [current_node]
 
+        # Stations put off until a train goes there: (station, go there from, last train)
+        forced: list[tuple[str, int, int]] = []
+
         # Classify pairings: prefix vs junction grab
         prefix_stations: list[str] = []
         # junction_id → [(hard_station_id, max_grab_time)]
@@ -827,6 +838,11 @@ class GreedySolver:
                 current_node, prefix_sid
             )
             if arr_node is None:
+                continue
+            if self.graph.changes_take_time and travel_time > MAX_PREFIX_TRIP:
+                # No train there for hours: come back an hour before the next one
+                last = self.graph._station_nodes[prefix_sid][-1][1]
+                forced.append((prefix_sid, arr_node[1] - 3600, last))
                 continue
             full_path.extend(path[1:])
             current_node = arr_node
@@ -872,10 +888,14 @@ class GreedySolver:
                 if current_node[0] != current_sid:
                     continue  # grab happened, restart loop
 
-            # k=5 NN with urgency
-            candidates = self.graph.earliest_arrival_k_nearest(
-                current_node, unvisited, k=5
-            )
+            # k=5 NN with urgency, unless it's time for a station put off earlier
+            due = {
+                f_sid for f_sid, f_earliest, f_latest in forced
+                if f_sid in unvisited and f_earliest <= current_time <= f_latest
+            }
+            candidates = (
+                self.graph.earliest_arrival_k_nearest(current_node, due, k=5) if due else []
+            ) or self.graph.earliest_arrival_k_nearest(current_node, unvisited, k=5)
             if not candidates:
                 break
 
